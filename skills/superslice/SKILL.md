@@ -31,7 +31,7 @@ Pricing rules, slicer versions, partner presets and models are the user's live a
 1. **The key stays on the server.** Read it from `SUPERSLICE_API_KEY`. Never put it in browser code, a mobile app or a committed file. The browser sends the file to the user's server, and the server calls Superslice. Keys start with `sk_live_`; there is no test mode, so every slice counts toward the plan.
 2. **Never guess a catalogue name.** `printer`, `process`, `filament` and `plate_type` must match the catalogue exactly, such as `Bambu Lab A1 0.4 nozzle` and `0.20mm Standard @BBL A1`. Look them up (see below) and store them in config. If the user tuned their own settings, they upload them as partner presets and send `{ "preset_id": "pst_..." }` instead.
 3. **Use the official SDK** when the project's language has one. It handles uploads, release encoding, retries, waiting and callback signatures.
-4. **Send an `Idempotency-Key`** on `POST /v1/slices`, such as the order or cart id. A retry then returns the same slice. The SDKs only retry a create call when it has one.
+4. **Send an `Idempotency-Key`** on `POST /v1/slices`, one per quote request: `${orderId}-${lineItemId}`, or a UUID saved with the line before the call. A retry with the same key returns the same slice. The same key with a different file or settings returns `409 idempotency_conflict`, so never reuse one order or cart id for every file in it. The SDKs only retry a create call when it has a key.
 5. **Quote from `result.print_time_s`.** It includes heating. Money is in `price.total_minor`, an integer in the currency's minor unit. Get the decimals from the currency (`Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`), don't divide by 100.
 
 ## SDKs
@@ -113,16 +113,33 @@ From a succeeded slice: `result.print_time_s`, `result.filament_g` and `price` (
 
 ## Errors
 
-Refused requests are `application/problem+json` with a stable `code`. Map the common ones to messages for the customer:
+Errors arrive in two places. Handle both.
+
+### HTTP errors
+
+A refused request gets a non-2xx status and an `application/problem+json` body with a stable `code`. No slice is created and nothing is billed.
+
+| Code | HTTP | What to do |
+|---|---|---|
+| `model_too_large` | 413 | Tell the customer the file is over 95 MB and to try a smaller export. |
+| `plate_type_required` | 400 | A bug in your config: the printer has plate types. Add `plate_type` from the catalogue. |
+| `preset_not_found` | 400 | A bug in your config: a name isn't in this release. Look it up again in the catalogue. |
+| `idempotency_conflict` | 409 | The key was used for a different file or settings. Use a new key for each quote request. |
+| `engine_release_retired` | 410 | The slicer version retired. Log it so the business picks a newer version in the console, or send a newer `engine_release`. |
+| `slice_limit_reached` | 402 | Tell the customer quotes are paused and to contact the business. Log it: the plan's monthly slice limit is reached. |
+| `rate_limited` | 429 | Wait `Retry-After` seconds and resend with the same `Idempotency-Key`. |
+
+### `error.code` on a failed slice
+
+An accepted slice that fails has `status: "failed"` and `error.code`, both from `GET /v1/slices/{id}` (with HTTP 200) and in the `slice.failed` callback. Check `status` before reading `result`.
 
 | Code | Tell the customer |
 |---|---|
-| `model_too_large` | The file is over 95 MB. Try a smaller export. |
 | `model_unreadable` | We couldn't read that file. Export it again as STL or 3MF. |
 | `model_out_of_bed` | The model is bigger than the printer. Scale it down or get in touch. |
 | `unsupported_feature` | We can only quote single-colour models. |
-| `slice_limit_reached` (402) | Quotes are paused. Contact us for a price. Log it so the business sees it: the plan's monthly slice limit is reached. |
-| `rate_limited` (429) | Nothing. Wait `Retry-After` seconds and resend with the same `Idempotency-Key`. |
+| `engine_release_retired` | Nothing yet. The slice was queued when its slicer version retired, and it isn't billed. Resend it on a newer version. |
+| `internal_error` | Something went wrong on our side. Try again later. |
 
 Other codes: log `code` and show a general message. The full list is at https://docs.superslice.co/errors. The limit is 20 requests a second per key.
 
