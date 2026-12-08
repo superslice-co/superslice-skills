@@ -50,6 +50,8 @@ curl "https://api.superslice.co/v1/engines/{release}/filaments?printer=..."
 curl "https://api.superslice.co/v1/engines/{release}/plate-types?printer=..."
 ```
 
+Take the release from `GET /v1/slicers` (needs the key). It lists the releases the user's organisation allows and the default a slice runs on. `GET /v1/engines` also lists releases the org may not allow, and a slice naming one fails with `engine_release_not_allowed`.
+
 Ask the user which slicer, printer and materials they quote for. Then fetch the names and write them into config. Don't hard-code the names from this file. `plate_type` is required when the printer has plate types.
 
 If customers pick a material, offer only names from the filaments list and check the submitted value against that list on the server.
