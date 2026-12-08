@@ -29,7 +29,7 @@ Pricing rules, slicer versions, partner presets and models are the user's live a
 ## Rules
 
 1. **The key stays on the server.** Read it from `SUPERSLICE_API_KEY`. Never put it in browser code, a mobile app or a committed file. The browser sends the file to the user's server, and the server calls Superslice. Keys start with `sk_live_`; there is no test mode, so every slice counts toward the plan.
-2. **Never guess a preset name.** `printer`, `process`, `filament` and `plate_type` must match the catalogue exactly, such as `Bambu Lab A1 0.4 nozzle` and `0.20mm Standard @BBL A1`. Look them up (see below) and store them in config. If the user tuned their own settings, they upload them as partner presets and send `{ "preset_id": "pst_..." }` instead.
+2. **Never guess a catalogue name.** `printer`, `process`, `filament` and `plate_type` must match the catalogue exactly, such as `Bambu Lab A1 0.4 nozzle` and `0.20mm Standard @BBL A1`. Look them up (see below) and store them in config. If the user tuned their own settings, they upload them as partner presets and send `{ "preset_id": "pst_..." }` instead.
 3. **Use the official SDK** when the project's language has one. It handles uploads, release encoding, retries, waiting and callback signatures.
 4. **Send an `Idempotency-Key`** on `POST /v1/slices`, such as the order or cart id. A retry then returns the same slice. The SDKs only retry a create call when it has one.
 5. **Quote from `result.print_time_s`.** It includes heating. Money is in `price.total_minor`, an integer in the currency's minor unit. Get the decimals from the currency (`Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`), don't divide by 100.
@@ -63,7 +63,7 @@ curl "https://api.superslice.co/v1/engines/{release}/filaments?printer=..."
 curl "https://api.superslice.co/v1/engines/{release}/plate-types?printer=..."
 ```
 
-Take the release from `GET /v1/slicers` (needs the key). It lists the releases the user's organisation allows and the default a slice runs on. `GET /v1/engines` also lists releases the org may not allow, and a slice naming one fails with `engine_release_not_allowed`.
+Take the release from `GET /v1/slicers` (needs the key). It lists the releases the user's organisation allows and the default a slice runs on. `GET /v1/engines` also lists releases the organisation may not allow, and a slice naming one fails with `engine_release_not_allowed`.
 
 Ask the user which slicer, printer and materials they quote for. Then fetch the names and write them into config. Don't hard-code the names from this file. `plate_type` is required when the printer has plate types.
 
@@ -100,7 +100,7 @@ Pick one:
 
 For callbacks:
 
-- Verify `Superslice-Signature` against the **raw** body with the SDK's `verify` and `SUPERSLICE_WEBHOOK_SECRET` (from the console, under Webhooks). Parse the JSON only after it passes. Configure the framework to give this route the raw bytes, such as `express.raw({ type: "application/json" })`.
+- Verify `Superslice-Signature` against the **raw** body with the SDK's `verify` and `SUPERSLICE_SIGNING_SECRET` (the signing secret from the console, under **Callbacks**). Parse the JSON only after it passes. Configure the framework to give this route the raw bytes, such as `express.raw({ type: "application/json" })`.
 - Reply `2xx` within 10 seconds. Do slow work after replying.
 - The same event can arrive twice. Skip `event_id`s you have already handled.
 - `callback_url` must be public HTTPS. `localhost` is refused, so poll in local development or use a tunnel.
@@ -121,7 +121,7 @@ Refused requests are `application/problem+json` with a stable `code`. Map the co
 | `model_unreadable` | We couldn't read that file. Export it again as STL or 3MF. |
 | `model_out_of_bed` | The model is bigger than the printer. Scale it down or get in touch. |
 | `unsupported_feature` | We can only quote single-colour models. |
-| `slice_limit_reached` (402) | Quotes are paused. Contact us for a price. Log it for the shop owner: the plan's slices are used up. |
+| `slice_limit_reached` (402) | Quotes are paused. Contact us for a price. Log it so the business sees it: the plan's monthly slice limit is reached. |
 | `rate_limited` (429) | Nothing. Wait `Retry-After` seconds and resend with the same `Idempotency-Key`. |
 
 Other codes: log `code` and show a general message. The full list is at https://docs.superslice.co/errors. The limit is 20 requests a second per key.
@@ -130,4 +130,4 @@ Other codes: log `code` and show a general message. The full list is at https://
 
 - `grep` the codebase for `sk_live_`: the key must be in no file and no client bundle.
 - Run one real slice with a small test file and print the result. Slicing the same file with the same settings again is a free cache hit.
-- If callbacks are used, send a test event from the console (Webhooks, Send test event) and check that the handler verifies the signature and returns `2xx`.
+- If callbacks are used, send a test event from the console (**Callbacks**, **Send test event**) and check that the handler verifies the signature and returns `2xx`.
