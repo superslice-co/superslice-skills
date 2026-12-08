@@ -1,0 +1,9 @@
+{
+  "name": "superslice",
+  "description": "Teaches your coding agent to integrate the Superslice slicing API: 3D print quotes with print time, filament and price.",
+  "version": "1.0.0",
+  "author": { "name": "Superslice", "email": "hello@superslice.co" },
+  "homepage": "https://docs.superslice.co",
+  "repository": "https://github.com/superslice-co/superslice-skills",
+  "license": "MIT"
+}

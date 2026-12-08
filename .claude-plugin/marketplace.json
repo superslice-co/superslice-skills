@@ -1,0 +1,15 @@
+{
+  "name": "superslice",
+  "owner": {
+    "name": "Superslice",
+    "email": "hello@superslice.co"
+  },
+  "description": "Agent skills for building with the Superslice slicing API.",
+  "plugins": [
+    {
+      "name": "superslice",
+      "source": "./",
+      "description": "Teaches your coding agent to integrate the Superslice slicing API: 3D print quotes with print time, filament and price."
+    }
+  ]
+}

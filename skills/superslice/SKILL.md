@@ -1,0 +1,118 @@
+---
+name: superslice
+description: Integrate the Superslice slicing API into an app, so it can quote 3D prints with print time, filament grams and a price from the real Bambu Studio, PrusaSlicer, Creality Print or ElegooSlicer engines. Use when the user mentions Superslice, wants instant quotes for 3D print uploads, or wants to slice STL or 3MF files from their backend.
+---
+
+# Superslice integration
+
+Superslice slices a 3D model on the real desktop slicer engine and returns the print time, the filament used and, if pricing rules are set, a price. You are writing the server code that calls it.
+
+The docs are the source of truth. Read the page for the task before you write code:
+
+- Index: https://docs.superslice.co/llms.txt
+- Every guide as Markdown in one file: https://docs.superslice.co/llms-full.txt (download it once and search it)
+- OpenAPI: https://api.superslice.co/openapi.json
+
+## Rules
+
+1. **The key stays on the server.** Read it from `SUPERSLICE_API_KEY`. Never put it in browser code, a mobile app or a committed file. The browser sends the file to the user's server, and the server calls Superslice. Keys start with `sk_live_`; there is no test mode, so every slice counts toward the plan.
+2. **Never guess a preset name.** `printer`, `process`, `filament` and `plate_type` must match the catalogue exactly, such as `Bambu Lab A1 0.4 nozzle` and `0.20mm Standard @BBL A1`. Look them up (see below) and store them in config. If the user tuned their own settings, they upload them as partner presets and send `{ "preset_id": "pst_..." }` instead.
+3. **Use the official SDK** when the project's language has one. It handles uploads, release encoding, retries, waiting and callback signatures.
+4. **Send an `Idempotency-Key`** on `POST /v1/slices`, such as the order or cart id. A retry then returns the same slice. The SDKs only retry a create call when it has one.
+5. **Quote from `result.print_time_s`.** It includes heating. Money is in `price.total_minor`, an integer in the currency's minor unit. Get the decimals from the currency (`Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`), don't divide by 100.
+
+## SDKs
+
+| Language | Install |
+|---|---|
+| Node.js | `npm install @superslice-co/node` |
+| Python | `pip install superslice` |
+| Go | `go get github.com/superslice-co/superslice-go` |
+| Ruby | `gem install superslice` |
+| PHP | `composer require superslice-co/superslice-php` |
+| .NET | `dotnet add package Superslice` |
+| Rust | `cargo add superslice-sdk` |
+| Java | see https://docs.superslice.co/sdks/java |
+
+Each SDK's page is at `https://docs.superslice.co/sdks/{node,python,go,ruby,php,java,dotnet,rust}`, and the same text is the README of `github.com/superslice-co/superslice-{node,python,go,ruby,php,java,dotnet,rust}`. Read it for the exact method names before writing code. With no SDK, call the HTTP API at `https://api.superslice.co/v1` with `Authorization: Bearer $SUPERSLICE_API_KEY`.
+
+## The flow
+
+### 1. Pick settings from the catalogue
+
+The catalogue needs no key. Release ids contain `@` and `+`, so URL-encode them.
+
+```bash
+curl https://api.superslice.co/v1/engines
+curl "https://api.superslice.co/v1/engines/bambu-studio%4002.09.01.70%2B02.09.00.74/printers"
+curl "https://api.superslice.co/v1/engines/{release}/processes?printer=Bambu%20Lab%20A1%200.4%20nozzle"
+curl "https://api.superslice.co/v1/engines/{release}/filaments?printer=..."
+curl "https://api.superslice.co/v1/engines/{release}/plate-types?printer=..."
+```
+
+Ask the user which slicer, printer and materials they quote for. Then fetch the names and write them into config. Don't hard-code the names from this file. `plate_type` is required when the printer has plate types.
+
+If customers pick a material, offer only names from the filaments list and check the submitted value against that list on the server.
+
+### 2. Optional: set prices
+
+`PUT /v1/pricing` with lines per `gram`, `hour`, `order` or `percent`, a `currency` and a `minimum`. From then on every successful slice carries `price`. Usually this is a one-time setup step or done in the console, not per request. See https://docs.superslice.co/pricing.
+
+### 3. Create the slice
+
+`POST /v1/slices` as `multipart/form-data` with two parts: `file` (`.stl` or `.3mf`, up to 95 MB) and `request`, the settings as a JSON string. To reuse an uploaded model or fetch one from a URL, send JSON with `"model": { "id": "mdl_..." }` or `"model": { "source_url": "https://..." }` instead.
+
+```json
+{
+  "slicer": "bambu-studio",
+  "printer": "Bambu Lab A1 0.4 nozzle",
+  "process": "0.20mm Standard @BBL A1",
+  "filament": "Bambu PLA Basic @BBL A1",
+  "plate_type": "Textured PEI Plate",
+  "callback_url": "https://shop.example.com/hooks/superslice",
+  "metadata": { "order_id": "1042" }
+}
+```
+
+The answer is `202` with the slice. It is usually `queued`, but a repeat of a file and settings sliced before comes back already `succeeded` (a cache hit, which is free). Handle both.
+
+### 4. Get the result
+
+Pick one:
+
+- **Poll** `GET /v1/slices/{id}` every 2 seconds until `status` is `succeeded` or `failed`. Use this for a customer waiting on a page, and in local development. The SDKs have a `wait` helper.
+- **Callback.** Superslice posts `slice.completed` or `slice.failed` to `callback_url`. Use this for orders processed in the background.
+
+For callbacks:
+
+- Verify `Superslice-Signature` against the **raw** body with the SDK's `verify` and `SUPERSLICE_WEBHOOK_SECRET` (from the console, under Webhooks). Parse the JSON only after it passes. Configure the framework to give this route the raw bytes, such as `express.raw({ type: "application/json" })`.
+- Reply `2xx` within 10 seconds. Do slow work after replying.
+- The same event can arrive twice. Skip `event_id`s you have already handled.
+- `callback_url` must be public HTTPS. `localhost` is refused, so poll in local development or use a tunnel.
+
+`data` in the callback is the same slice object that `GET /v1/slices/{id}` returns. `metadata` comes back unchanged, so use it to find the order.
+
+### 5. Show the quote
+
+From a succeeded slice: `result.print_time_s`, `result.filament_g` and `price` (`null` without pricing rules). On `failed`, `result` is `null`, and `error.code` and `error.message` say why.
+
+## Errors
+
+Refused requests are `application/problem+json` with a stable `code`. Map the common ones to messages for the customer:
+
+| Code | Tell the customer |
+|---|---|
+| `model_too_large` | The file is over 95 MB. Try a smaller export. |
+| `model_unreadable` | We couldn't read that file. Export it again as STL or 3MF. |
+| `model_out_of_bed` | The model is bigger than the printer. Scale it down or get in touch. |
+| `unsupported_feature` | We can only quote single-colour models. |
+| `slice_limit_reached` (402) | Quotes are paused. Contact us for a price. Log it for the shop owner: the plan's slices are used up. |
+| `rate_limited` (429) | Nothing. Wait `Retry-After` seconds and resend with the same `Idempotency-Key`. |
+
+Other codes: log `code` and show a general message. The full list is at https://docs.superslice.co/errors. The limit is 20 requests a second per key.
+
+## Before you finish
+
+- `grep` the codebase for `sk_live_`: the key must be in no file and no client bundle.
+- Run one real slice with a small test file and print the result. Slicing the same file with the same settings again is a free cache hit.
+- If callbacks are used, send a test event from the console (Webhooks, Send test event) and check that the handler verifies the signature and returns `2xx`.
