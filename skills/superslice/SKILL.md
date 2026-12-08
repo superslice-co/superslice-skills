@@ -13,6 +13,19 @@ The docs are the source of truth. Read the page for the task before you write co
 - Every guide as Markdown in one file: https://docs.superslice.co/llms-full.txt (download it once and search it)
 - OpenAPI: https://api.superslice.co/openapi.json
 
+## Superslice tools
+
+When the `superslice` MCP tools are available (the Claude Code plugin includes them; elsewhere, see https://github.com/superslice-co/superslice-mcp), use them instead of fetching pages and calling the API by hand:
+
+- `search_docs` and `read_doc`: answer a question from the docs before writing code. `read_doc` on an `/api/...` page includes the endpoint's OpenAPI description.
+- `list_slicers` and `list_catalogue`: the exact release ids and catalogue names to write into the config.
+- `upload_presets`: when the user gives you presets exported from their desktop slicer, upload them and slice with the returned `preset_id`.
+- `get_pricing` and `set_pricing`: read or set the organisation's pricing rules, so slices come back with a price.
+- `slice_model`: slice the user's test file with the settings you chose, to show the numbers their integration should get. It counts toward their plan unless it repeats an earlier slice, so slice once, not in a loop.
+- `get_slice` and `list_slices`: check what a slice your integration created got.
+
+Pricing rules, slicer versions, partner presets and models are the user's live account settings. Say what you will change before you change them.
+
 ## Rules
 
 1. **The key stays on the server.** Read it from `SUPERSLICE_API_KEY`. Never put it in browser code, a mobile app or a committed file. The browser sends the file to the user's server, and the server calls Superslice. Keys start with `sk_live_`; there is no test mode, so every slice counts toward the plan.

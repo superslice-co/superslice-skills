@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "superslice": {
+      "command": "npx",
+      "args": ["-y", "@superslice-co/mcp@latest"],
+      "env": { "SUPERSLICE_API_KEY": "${SUPERSLICE_API_KEY}" }
+    }
+  }
+}

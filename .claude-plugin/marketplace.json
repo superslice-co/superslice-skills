@@ -9,7 +9,7 @@
     {
       "name": "superslice",
       "source": "./",
-      "description": "Teaches your coding agent to integrate the Superslice slicing API: 3D print quotes with print time, filament and price."
+      "description": "Teaches your coding agent the Superslice slicing API and gives it tools to search the docs, look up preset names, upload presets, set pricing and slice test models."
     }
   ]
 }

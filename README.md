@@ -17,6 +17,8 @@ An agent skill that teaches your coding agent to integrate the [Superslice](http
 
 It works with Claude Code, Codex, Cursor and any agent that reads `SKILL.md` files.
 
+In Claude Code the plugin also adds the [Superslice MCP server](https://github.com/superslice-co/superslice-mcp), so the agent can search the docs, look up preset names, upload your presets, set pricing rules and slice a test model while it works. In other agents, [add the MCP server](https://github.com/superslice-co/superslice-mcp#install) next to the skill.
+
 ## Install
 
 Claude Code:
