@@ -1,7 +1,7 @@
 {
   "name": "superslice",
   "description": "Teaches your coding agent the Superslice slicing API and gives it tools to search the docs, look up preset names, upload presets, set pricing and slice test models.",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": {
     "name": "Superslice",
     "email": "hello@superslice.co"

@@ -1,6 +1,6 @@
 ---
 name: superslice
-description: Integrate the Superslice slicing API into an app, so it can quote 3D prints with print time, filament grams and a price from the real Bambu Studio, PrusaSlicer, Creality Print or ElegooSlicer engines. Use when the user mentions Superslice, wants instant quotes for 3D print uploads, or wants to slice STL or 3MF files from their backend.
+description: Integrate the Superslice slicing API into an app, so it can quote 3D prints with print time, filament grams and a price from the real Bambu Studio, PrusaSlicer, Creality Print, ElegooSlicer or OrcaSlicer engines. Use when the user mentions Superslice, wants instant quotes for 3D print uploads, or wants to slice STL or 3MF files from their backend.
 ---
 
 # Superslice integration
@@ -65,7 +65,7 @@ curl "https://api.superslice.co/v1/engines/{release}/plate-types?printer=..."
 
 Take the release from `GET /v1/slicers` (needs the key). It lists the releases the user's organisation allows and the default a slice runs on. `GET /v1/engines` also lists releases the organisation may not allow, and a slice naming one fails with `engine_release_not_allowed`.
 
-Ask the user which slicer, printer and materials they quote for. Then fetch the names and write them into config. Don't hard-code the names from this file. `plate_type` is required when the printer has plate types.
+Ask the user which slicer, printer and materials they quote for. Then fetch the names and write them into config. Each printer has a `vendor`, the brand it ships under (OrcaSlicer lists about 1,150 printers), so filter by it to find theirs. Don't hard-code the names from this file. `plate_type` is required when the printer has plate types.
 
 If customers pick a material, offer only names from the filaments list and check the submitted value against that list on the server.
 
